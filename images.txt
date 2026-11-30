@@ -1,1 +1,1 @@
-jellyfin/jellyfin:latest
+ghcr.io/gethomepage/homepage:latest
