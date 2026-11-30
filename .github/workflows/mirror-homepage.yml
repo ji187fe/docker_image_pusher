@@ -1,0 +1,52 @@
+name: mirror-homepage
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-homepage
+  cancel-in-progress: false
+
+env:
+  SRC_IMAGE: ghcr.io/gethomepage/homepage:latest
+  ACR_NAMESPACE: docker_images_pusher    # 你已经验证过这个名字
+  ACR_REPO: homepage
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: 检查 Secrets
+        run: |
+          if [ -z "${{ secrets.ALIYUN_REGISTRY }}" ] || \
+             [ -z "${{ secrets.ALIYUN_REGISTRY_USER }}" ] || \
+             [ -z "${{ secrets.ALIYUN_REGISTRY_PASSWORD }}" ]; then
+            echo "::error::三个 Secrets 必须全部配置"
+            exit 1
+          fi
+
+      - name: 登录 ACR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ secrets.ALIYUN_REGISTRY }}
+          username: ${{ secrets.ALIYUN_REGISTRY_USER }}
+          password: ${{ secrets.ALIYUN_REGISTRY_PASSWORD }}
+
+      - name: 登录 ghcr（防限流）
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+
+      - name: 复制整个多架构索引
+        run: |
+          set -euo pipefail
+          DST="${{ secrets.ALIYUN_REGISTRY }}/${ACR_NAMESPACE}/${ACR_REPO}:latest"
+          echo "== 源镜像支持的平台 =="
+          docker buildx imagetools inspect "$SRC_IMAGE"
+          echo "== 开始复制 =="
+          docker buildx imagetools create -t "$DST" "$SRC_IMAGE"
+          echo "== 目标镜像的平台 =="
+          docker buildx imagetools inspect "$DST"
