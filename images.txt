@@ -1,2 +1,1 @@
-nyanmisaka/jellyfin:latest
 jellyfin/jellyfin:latest
